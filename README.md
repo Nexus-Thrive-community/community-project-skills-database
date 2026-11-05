@@ -1,6 +1,6 @@
 # Community Project & Skills Database
 
-PostgreSQL database for community members, their skills, projects, and project teams. This repository is the SQL source of truth for the database schema and its supporting scripts. The backend consumes the schema through Prisma; backend application code belongs in the backend repository.
+PostgreSQL database for community members, skills, projects, and project teams, with SQL scripts and backend handoff documentation. This repository is the SQL source of truth; backend application code belongs in the backend repository.
 
 ## Project status
 
@@ -58,4 +58,3 @@ Scripts `00` through `06` are planned deliverables and may not exist until their
 ## Getting started
 
 Read `docs/SRS.md`, `docs/data-dictionary.md`, and `decisions.md` before taking a database task. Do not implement items marked Proposed until the Coordinator records the decision. Use only fictional sample records with `@example.com` addresses.
-
