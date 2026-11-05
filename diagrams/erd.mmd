@@ -1,0 +1,39 @@
+%% ER diagram - Community Project & Skills Database v1.0
+%% Source for docs/diagrams/erd.png (render: mmdc -i erd.mmd -o erd.png). Can also be imported into draw.io.
+erDiagram
+    members ||--o{ member_skills : "has skills"
+    skills ||--o{ member_skills : "held by members"
+    members ||--o{ project_members : "joins projects"
+    projects ||--o{ project_members : "has team"
+    members ||--o{ projects : "creates"
+
+    members {
+        integer member_id PK
+        text full_name
+        text email UK
+        text bio
+        timestamptz joined_at
+    }
+    skills {
+        integer skill_id PK
+        text skill_name UK
+    }
+    member_skills {
+        integer member_id PK, FK
+        integer skill_id PK, FK
+    }
+    projects {
+        integer project_id PK
+        text title
+        text description
+        text status
+        integer created_by_member_id FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    project_members {
+        integer project_id PK, FK
+        integer member_id PK, FK
+        text project_role
+        timestamptz joined_at
+    }

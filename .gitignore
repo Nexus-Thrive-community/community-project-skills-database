@@ -1,0 +1,16 @@
+# Local credentials and environment files
+.env
+.env.*
+!.env.example
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local database exports and temporary files
+*.dump
+*.bak
+*.tmp
+
