@@ -135,3 +135,33 @@ CREATE TABLE project_members (
         ON DELETE RESTRICT
         ON UPDATE RESTRICT
 );
+
+
+
+
+
+
+
+-- DB-03: Database indexes
+-- These indexes support frequently used searches.
+
+-- Index for filtering projects by status.
+-- Example query supported by this index:
+-- SELECT project_id, title, status
+-- FROM projects
+-- WHERE status = 'active';
+
+CREATE INDEX ix_projects_status
+ON projects (status);
+
+-- index for searching member skills.
+CREATE INDEX ix_member_skills_skill_id
+ON member_skills (skill_id);
+
+--  index for finding project members.
+CREATE INDEX ix_project_members_member_id
+ON project_members (member_id);
+
+--  index for finding projects by creator.
+CREATE INDEX ix_projects_created_by_member_id
+ON projects (created_by_member_id);
