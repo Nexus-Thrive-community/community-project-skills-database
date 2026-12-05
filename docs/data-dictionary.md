@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Version | 1.0 (draft for team review) |
+| Version | 1.0 (implementation baseline; integration verification pending) |
 | Date | 2026-11-05 |
 | Owner | Database Domain Lead (Database Designer role) |
 | Source of truth | This file, the ER diagram, and `sql/00_schema.sql` must always agree (backlog DES-03, DB-04) |

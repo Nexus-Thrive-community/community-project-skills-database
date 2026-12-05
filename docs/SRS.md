@@ -7,13 +7,13 @@
 | Document control | |
 |---|---|
 | Document | SRS and database handoff package |
-| Version / status | 1.0 — draft for team review |
+| Version / status | 1.0 — implementation baseline; integration verification pending |
 | Date | 2026-11-05 |
 | Prepared by | Database Domain Lead |
 | Audience | Database team (Database Designer, PostgreSQL Developer, SQL Developer), Coordinator, Backend domain lead and developers |
 | Inputs | Database Backlog v1.0; Backend API PRD v1.0 (3 Nov 2026); scope decisions of 2026-11-05 |
 | Companion files | `requirements.md`, `data-dictionary.md`, `decisions.md`, `diagrams/erd.png`, `diagrams/erd.mmd` |
-| Approval needed | Coordinator, at design review DES-04 (items marked *Proposed* in Appendix C) |
+| Approval needed | Review remaining open items in section 11; D-17 is accepted |
 
 # 1. Introduction
 
@@ -283,8 +283,8 @@ Note: a failed or rolled-back insert still uses up an identity number, so IDs ca
 1. Create a Supabase project (suggested name `informatics-community-db`). Choose the region nearest the team and generate a strong database password; store it in a password manager.
 2. In the project settings, note the PostgreSQL version (target 17.x; 15 and 16 also work).
 3. Open **Connect** in the dashboard and copy the **Session pooler** connection string (port 5432). Replace the password placeholder.
-4. Open **SQL Editor**, create a new query for each script and run them in order: `00_schema.sql`, `03_views.sql`, `04_triggers.sql` (Appendix D); later `01_sample_data.sql`, `02_query_examples.sql`, `05_transactions.sql` from the SQL Developer.
-5. After approval of decision D-17, run `06_supabase_hardening.sql`, then open the Security Advisor in the dashboard and confirm it reports no exposed tables.
+4. Run the merged SQL scripts in order: `00_schema.sql`, `01_sample_data.sql`, `02_query_examples.sql`, `03_views.sql`, `04_triggers.sql`, and `05_transactions.sql`; run `checks/01_data_and_constraints.sql` after setup.
+5. D-17 is accepted. After the hardening script is reviewed and merged, run it on the intended Supabase project, then open Security Advisor and confirm it reports no exposed tables. Verify the backend's privileged database connection still works.
 6. Check the result with the queries in section 6 and the verification table in Appendix F.
 7. Send the connection string to each backend developer privately.
 
@@ -448,20 +448,19 @@ PostgreSQL reports `23001` (`restrict_violation`) for deletes blocked by `ON DEL
 | Backend data access | Integration tests against the shared test database using only rows the test itself creates (for example emails like `test-<run-id>@example.com`), cleaned up afterwards (D-18). |
 | Documentation | Review DB-04: ERD, data dictionary, SQL and `schema.prisma` use identical names. |
 
-Verification already done for this document: the SQL in Appendix D was run on PostgreSQL 16.15 from an empty database, all 21 rejection cases and the behaviour checks in Appendix F were executed, the trigger, view, commit and rollback examples were run, and the index plan was inspected with `EXPLAIN`. **Not yet verified:** the Prisma schema and JavaScript files (Prisma could not be installed in the workspace used to prepare this document), the Supabase steps, and PostgreSQL 15 and 17 — all covered by the spike and by section 7.2.
+Verification evidence: the SQL in Appendix D was previously run on PostgreSQL 16.15. The team also reported a clean setup on PostgreSQL 18.6 on 2026-12-05, with all 21 rejection cases and the behavior checks passing; the trigger, view, commit, and rollback examples were exercised. **Still to verify:** PostgreSQL 17 compatibility, applying RLS and checking Security Advisor on the intended Supabase project, and the backend's Prisma integration.
 
 # 10. Delivery plan and handoff
 
-| Step | Work | Owner | Backlog ref |
+| # | Work | Owner | Status |
 |---|---|---|---|
-| 1 | Review this package; approve or change the *Proposed* decisions | Coordinator + Database Domain Lead | DES-04 |
-| 2 | Create the Supabase project; run `00_schema.sql`, `03_views.sql`, `04_triggers.sql` from Appendix D so the backend is unblocked | Database Domain Lead (PostgreSQL Developer implements the official scripts) | DB-01 to DB-03 |
-| 3 | Hand the backend lead: this SRS, `schema.prisma`, `.env.example`, the connection string (privately) | Database Domain Lead | — |
-| 4 | Generator spike and smoke test | Backend lead | OI-1 |
-| 5 | Sample data, query examples, official view, trigger, transaction files | SQL Developer | SQL-01 to SQL-05 |
-| 6 | Schema review against ERD and dictionary | Database Designer + Coordinator | DB-04 |
-| 7 | README walkthrough from an empty database; joint review in run order | Coordinator + all | INT-01, INT-02 |
-| 8 | Final integration: backend runs against the finished database | Backend lead + Database Domain Lead | — |
+| 1 | Record schema decisions and approve D-17 | Coordinator + Database Domain Lead | Decisions recorded; D-17 accepted |
+| 2 | Deliver the five-table schema, indexes, sample data, queries, view, trigger, and transaction script | PostgreSQL Developer + SQL Developer | Merged to `main` |
+| 3 | Deliver constraint and behavior checks | SQL Developer + Coordinator | Merged; team reported 21/21 rejection checks passing on PostgreSQL 18.6 |
+| 4 | Add the RLS hardening script | Database team | Added on the current feature branch; review and merge pending |
+| 5 | Verify target PostgreSQL 17 compatibility and apply RLS on the intended Supabase project | Database Domain Lead | Pending |
+| 6 | Complete Prisma generator spike, smoke test, and backend handoff | Backend lead + Database Domain Lead | Pending; see OI-1 and OI-5 |
+| 7 | Run final integration against the finished database | Backend lead + Database Domain Lead | Pending |
 
 **Handoff checklist for the backend team:** ER diagram · data dictionary · constraint list · Prisma schema · `.env.example` and connection instructions · error mapping · suggested status transitions · gaps register · decision log · name of the Database contact for questions.
 
@@ -482,10 +481,10 @@ Working conventions (branches `feature/DB-01-schema`, one reviewer per PR, no se
 | ID | Open item | Who |
 |---|---|---|
 | OI-1 | Prisma 7 generator for plain JavaScript (section 8.3) | Backend lead |
-| OI-2 | Shared versus per-developer Supabase database; how to reset the shared one | Database Domain Lead |
+| OI-2 | Define a safe reset procedure for the shared test database | Database Domain Lead |
 | OI-3 | Confirm the reading of "keep both features" for deletes (D-04) | Database Domain Lead |
-| OI-4 | Approve the *Proposed* items D-12 to D-17 | Coordinator |
-| OI-5 | Where `schema.prisma` lives and who reviews changes to it | Backend lead + Database Domain Lead |
+| OI-4 | On the intended Supabase project, verify D-17 RLS behavior and Security Advisor results | Database Domain Lead |
+| OI-5 | Confirm the reviewer for `schema.prisma` changes; the file belongs in the backend repository (D-06) | Backend lead + Database Domain Lead |
 | OI-6 | Confirm on the real project: PostgreSQL version shown, SQL Editor handling of `BEGIN`/`COMMIT`, free-plan pausing | Database Domain Lead |
 
 # Appendix A — Requirements
@@ -840,7 +839,7 @@ Record every later change to names, constraints, file order or scope here, in th
 **Status:** Accepted. **Decision:** `project_member_summary` is created `WITH (security_invoker = true)` and counts with `LEFT JOIN`, so projects with no team show 0. `member_count` is cast to `integer` so JavaScript receives a number, not a `BigInt`. **Consequence:** Requires PostgreSQL 15 or newer. Prisma accesses the view with `$queryRaw`.
 
 ### D-17 Enable Row Level Security on Supabase
-**Status:** Proposed; **To verify** on the real project. **Context:** Supabase exposes tables in the `public` schema through its Data API, which is reachable with the project's public key. **Decision:** An optional script enables Row Level Security on all five tables with no policies, so that API returns nothing. Prisma connects with a privileged database role and is unaffected. **Consequence:** After running it, check Supabase's Security Advisor in the dashboard. Kept out of `00_schema.sql` so the core schema stays plain PostgreSQL.
+**Status:** Accepted; **To verify** on the intended project. **Context:** Supabase exposes tables in the `public` schema through its Data API, which is reachable with the project's public key. **Decision:** `sql/06_supabase_hardening.sql` enables Row Level Security on all five tables with no policies, so `anon` and `authenticated` API roles cannot access rows. The backend connects with a privileged database role. **Consequence:** After running it, check Supabase Security Advisor and verify the backend connection. Kept out of `00_schema.sql` so the core schema stays plain PostgreSQL.
 
 ### D-18 One shared Supabase database, connection string shared privately
 **Status:** Accepted (shared database); alternative **Proposed**. **Decision:** The Database Domain Lead creates one Supabase project. The connection string is given to teammates privately (password manager or direct message), never in GitHub, issues or pull requests, and each developer puts it in their own `.env`. **Risk:** Backend testing can change or delete other people's rows. **Alternative:** each developer creates their own free Supabase project and runs the same scripts, which removes the collision risk at the cost of nine more setups. Decide before the backend starts writing tests.
@@ -970,21 +969,24 @@ CREATE TRIGGER trg_projects_set_updated_at
     EXECUTE FUNCTION set_projects_updated_at();
 ```
 
-## D.4 `06_supabase_hardening.sql` (proposed, decision D-17)
+## D.4 `06_supabase_hardening.sql` (accepted, decision D-17)
 
 ```sql
--- 06_supabase_hardening.sql  (PROPOSED - see decision D-17)
--- Supabase exposes tables in the public schema through its Data API. Enabling Row Level
--- Security with no policies makes that API return nothing for the anon/authenticated roles.
--- Prisma connects with a privileged database role and is not affected.
-ALTER TABLE members         ENABLE ROW LEVEL SECURITY;
-ALTER TABLE skills          ENABLE ROW LEVEL SECURITY;
-ALTER TABLE member_skills   ENABLE ROW LEVEL SECURITY;
-ALTER TABLE projects        ENABLE ROW LEVEL SECURITY;
-ALTER TABLE project_members ENABLE ROW LEVEL SECURITY;
+-- 06_supabase_hardening.sql | Enable RLS on the five public application tables.
+-- Decision D-17 is accepted. Run only after 00_schema.sql on the intended Supabase project.
+-- No policies are created: anon/authenticated API roles cannot access rows until policies exist.
+-- The backend must connect with its privileged database role.
+-- This script is safe to re-run; it does not drop data, grants, or policies.
+BEGIN;
+ALTER TABLE public.members         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.skills          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.member_skills   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.projects        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.project_members ENABLE ROW LEVEL SECURITY;
+COMMIT;
 ```
 
-Run order on a new database: `00` → `01` (sample data) → `02` (examples) → `03` → `04` → `05` (transactions) → `06` (hardening, after approval). Files `01`, `02` and `05` belong to the SQL Developer; examples of the transaction are in section 6.4.
+Run order on a new database: `00` → `01` (sample data) → `02` (examples) → `03` → `04` → `05` (transactions) → `checks/01` (verification). Run `06` only on the intended Supabase project after the core schema is reviewed; it enables RLS without creating policies. Files `01`, `02` and `05` belong to the SQL Developer; examples of the transaction are in section 6.4.
 
 # Appendix E — Prisma and backend files
 
@@ -1149,7 +1151,7 @@ model ProjectMember {
 
 # Appendix F — Verification results
 
-Expected results for CHK-01 on a seeded database created from the Appendix D files. A local PostgreSQL 18.6 run on 2026-12-05 confirmed the four RESTRICT cases report `23001`; rerun the complete check script after updating its expected results. PostgreSQL 15–17 still need verification.
+Expected results for CHK-01 on a seeded database created from the Appendix D files. The team reported a clean PostgreSQL 18.6 run on 2026-12-05: all 21 rejection cases passed, including the four `ON DELETE RESTRICT` cases reporting `23001`; the behavior checks also passed. PostgreSQL 17 compatibility and RLS behavior on the intended Supabase project remain to be verified.
 
 | # | Case | Expected result | Observed SQLSTATE |
 |---|---|---|---|
