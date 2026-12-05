@@ -121,9 +121,9 @@ Primary-key and unique constraints create their own indexes. The indexes below a
 | Index | Table (columns) | Required by backlog? | Query it supports |
 |---|---|---|---|
 | `ix_projects_status` | `projects (status)` | **Yes** (DB-03) | Status-filtered project list: `SELECT project_id, title, status, created_at FROM projects WHERE status = 'active' ORDER BY created_at DESC;` |
-| `ix_member_skills_skill_id` | `member_skills (skill_id)` | No (proposed) | Find members by skill: `... FROM member_skills WHERE skill_id = $1`. The primary key already serves lookups by member. |
-| `ix_project_members_member_id` | `project_members (member_id)` | No (proposed) | List a member's projects. The primary key already serves lookups by project. |
-| `ix_projects_created_by_member_id` | `projects (created_by_member_id)` | No (proposed) | List projects created by a member, and make the `RESTRICT` check on member deletion fast. |
+| `ix_member_skills_skill_id` | `member_skills (skill_id)` | No (accepted under D-15) | Find members by skill: `... FROM member_skills WHERE skill_id = $1`. The primary key already serves lookups by member. |
+| `ix_project_members_member_id` | `project_members (member_id)` | No (accepted under D-15) | List a member's projects. The primary key already serves lookups by project. |
+| `ix_projects_created_by_member_id` | `projects (created_by_member_id)` | No (accepted under D-15) | List projects created by a member, and make the `RESTRICT` check on member deletion fast. |
 
 ## 7. View, function and trigger
 
