@@ -424,13 +424,13 @@ export const PROJECT_STATUSES = ['planned', 'active', 'completed', 'paused'];
 |---|---|---|---|
 | Duplicate email, skill name, member–skill pair, project–member pair | `23505` | `P2002` | 409 |
 | Insert refers to a row that does not exist (bad `skillId`, `memberId`, `projectId`, creator) | `23503` | `P2003` | 422 (or 404 if the missing row is in the URL) |
-| Delete blocked by `RESTRICT` (rows still reference it) | `23503` | `P2003` | 409 |
+| Delete blocked by `RESTRICT` (rows still reference it) | `23001` | `P2003` | 409 |
 | Required value missing | `23502` | `P2011` | 422 |
 | Check rule broken (bad status, blank text, bad email) | `23514` | Not a documented named code; check in the spike | 422 — prefer validating first so this never happens |
 | Update or delete by key finds no row | — | `P2025` | 404 |
 | Anything else | — | — | 500, logged with a correlation ID, never returning raw SQL |
 
-SQLSTATE values were observed on PostgreSQL 16.15 (Appendix F). Prisma codes follow Prisma's documented error reference; confirm in the spike that they surface the same way through the driver adapter. Note that a blocked delete and a bad insert both report `23503`; the backend knows which operation it was performing.
+PostgreSQL reports `23001` (`restrict_violation`) for deletes blocked by `ON DELETE RESTRICT`, and `23503` (`foreign_key_violation`) for inserts that reference a missing row. A local PostgreSQL 18.6 run on 2026-12-05 observed `23001` for the four RESTRICT cases. Rerun CHK-01 after updating its expectations; PostgreSQL 15–17 still need verification. Prisma codes follow Prisma's documented error reference; confirm in the spike that they surface the same way through the driver adapter.
 
 ## 8.9 Change process
 
@@ -1149,7 +1149,7 @@ model ProjectMember {
 
 # Appendix F — Verification results
 
-Run on PostgreSQL 16.15 from an empty database using the Appendix D files. Each statement below was executed and the error code observed.
+Expected results for CHK-01 on a seeded database created from the Appendix D files. A local PostgreSQL 18.6 run on 2026-12-05 confirmed the four RESTRICT cases report `23001`; rerun the complete check script after updating its expected results. PostgreSQL 15–17 still need verification.
 
 | # | Case | Expected result | Observed SQLSTATE |
 |---|---|---|---|
@@ -1168,10 +1168,10 @@ Run on PostgreSQL 16.15 from an empty database using the Appendix D files. Each 
 | 13 | Insert duplicate project–member pair | rejected | `23505` |
 | 14 | Insert project–member with a project that does not exist | rejected | `23503` |
 | 15 | Insert project–member with blank role | rejected | `23514` |
-| 16 | Delete a member who has skills or team rows | rejected (RESTRICT) | `23503` |
-| 17 | Delete a member who created projects | rejected (RESTRICT) | `23503` |
-| 18 | Delete a skill that members hold | rejected (RESTRICT) | `23503` |
-| 19 | Delete a project that has team rows | rejected (RESTRICT) | `23503` |
+| 16 | Delete a member who has skills or team rows | rejected (RESTRICT) | `23001` |
+| 17 | Delete a member who created projects | rejected (RESTRICT) | `23001` |
+| 18 | Delete a skill that members hold | rejected (RESTRICT) | `23001` |
+| 19 | Delete a project that has team rows | rejected (RESTRICT) | `23001` |
 | 20 | Insert a row with an explicit `member_id` | rejected (identity is `ALWAYS`) | `428C9` |
 | 21 | Update an existing `member_id` | rejected | `428C9` |
 
