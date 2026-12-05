@@ -2,13 +2,16 @@
 
 | Item | Value |
 |---|---|
-| Version | 1.0 (implementation baseline; integration verification pending) |
+| Version | 1.0 (database-only implementation baseline) |
 | Date | 2026-11-05 |
+| Last updated | 2026-12-06 |
 | Owner | Database Domain Lead (Database Designer role) |
 | Source of truth | This file, the ER diagram, and `sql/00_schema.sql` must always agree (backlog DES-03, DB-04) |
-| Target engine | PostgreSQL 17 on Supabase (SQL verified on PostgreSQL 16; written for 15–17) |
+| Target engine | PostgreSQL 17; the Coordinator confirms script verification on PostgreSQL 17 (2026-12-06) |
 
 ![ER diagram](diagrams/erd.png)
+
+Prisma model names and fields in this original dictionary are historical mapping notes only (D-22). The active contract is the PostgreSQL schema and SQL scripts.
 
 Diagram source: `diagrams/erd.mmd` (Mermaid; also importable into draw.io).
 
@@ -42,7 +45,7 @@ Diagram source: `diagrams/erd.mmd` (Mermaid; also importable into draw.io).
 | Column | PostgreSQL type | Prisma field | Null | Default | Key / constraint | Meaning |
 |---|---|---|---|---|---|---|
 | `skill_id` | `INTEGER` identity | `skillId Int` | NO | generated | PK `pk_skills` | Stable identifier of the skill. |
-| `skill_name` | `TEXT` | `skillName String` | NO | — | UNIQUE `uq_skills_skill_name`; `ck_skills_skill_name_not_blank` | Name of the skill (for example `PostgreSQL`). Uniqueness is case-sensitive, so the backend must normalise casing before writing. |
+| `skill_name` | `TEXT` | `skillName String` | NO | — | UNIQUE `uq_skills_skill_name`; `ck_skills_skill_name_not_blank` | Name of the skill (for example `PostgreSQL`). Uniqueness is case-sensitive; callers needing case-insensitive matching should normalize input. |
 
 ### 2.3 `member_skills` — which member has which skill (Prisma model `MemberSkill`)
 
@@ -95,7 +98,7 @@ The pair is the primary key, so the same skill cannot be attached to the same me
 | `paused` | Work stopped for now; may resume. |
 | `completed` | Finished. |
 
-The database accepts any of the four at any time. Allowed changes between them are a backend decision (decision D-03).
+The database accepts any of the four at any time. Transition rules are outside the database scope (decision D-03).
 
 ## 5. Constraint catalogue
 

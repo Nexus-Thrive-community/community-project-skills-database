@@ -6,34 +6,35 @@
 
 | Document control | |
 |---|---|
-| Document | SRS and database handoff package |
-| Version / status | 1.0 — implementation baseline; integration verification pending |
+| Document | Database requirements and delivery specification |
+| Version / status | 1.0 — database-only implementation baseline |
 | Date | 2026-11-05 |
+| Last updated | 2026-12-06 |
 | Prepared by | Database Domain Lead |
-| Audience | Database team (Database Designer, PostgreSQL Developer, SQL Developer), Coordinator, Backend domain lead and developers |
-| Inputs | Database Backlog v1.0; Backend API PRD v1.0 (3 Nov 2026); scope decisions of 2026-11-05 |
-| Companion files | `requirements.md`, `data-dictionary.md`, `decisions.md`, `diagrams/erd.png`, `diagrams/erd.mmd` |
-| Approval needed | Review remaining open items in section 11; D-17 is accepted |
+| Audience | Database team (Database Designer, PostgreSQL Developer, SQL Developer) and Coordinator |
+| Inputs | Database Backlog v1.0; accepted scope decisions recorded in `decisions.md` |
+| Companion files | `requirements.md`, `data-dictionary.md`, `decisions.md`, `diagrams/erd.mmd` |
+| Current scope | Database-only delivery; backend material below is retained as historical reference under D-22 |
+| Approval needed | D-17 is accepted; RLS verification on the intended Supabase project remains open |
 
 # 1. Introduction
 
 ## 1.1 Purpose
 
-This document specifies the Community Project & Skills Database and the contract between the Database domain and the Backend domain. Its goal is that the backend team can build their API against the database in parallel with the database team's own work, and that the two meet without surprises at integration.
+This document specifies the PostgreSQL database, its SQL scripts, constraints, verification, and Supabase setup for the Community Project & Skills Database. The Coordinator has set the project scope to database-only; backend application and API work are not required (D-22).
 
 ## 1.2 Scope
 
-Version 1 is a PostgreSQL database with five tables (`members`, `skills`, `member_skills`, `projects`, `project_members`), one index of the required kind, one view, one trigger and one transaction example. It is hosted on Supabase for the whole team and accessed by the backend through Prisma ORM 7 in plain JavaScript.
+Version 1 delivers five PostgreSQL tables (`members`, `skills`, `member_skills`, `projects`, `project_members`), indexes, a view, a trigger, sample data, query examples, transaction behavior, constraint checks, and optional Supabase RLS hardening.
 
-Version 1 has **no** authentication, authorization, roles or project-lead concept. The backend performs create, read, update and delete (CRUD) operations only. Full in-scope and out-of-scope lists are in Appendix A.
+Version 1 has **no** authentication, authorization, roles, API, or project-lead concept. Full database scope is in Appendix A.
 
 ## 1.3 How to read this document
 
 | If you are… | Read |
 |---|---|
-| Backend developer | Sections 3, 7, 8, then Appendices D and E |
-| Database team member | Sections 4 to 6, Appendices A to D |
-| Coordinator | Sections 2, 10, 11 and Appendix C (decisions needing approval) |
+| Database team member | Sections 2 to 7, 9 to 11, Appendices A to D and F |
+| Coordinator | Sections 2, 9 to 11 and Appendix C |
 
 ## 1.4 Definitions
 
@@ -45,15 +46,12 @@ Version 1 has **no** authentication, authorization, roles or project-lead concep
 | RESTRICT | A foreign-key rule that refuses to delete a row while other rows reference it. |
 | SQLSTATE | The five-character error code PostgreSQL returns with an error (for example `23505`). |
 | Session pooler | Supabase connection endpoint on port 5432 that works over IPv4 and keeps one database session per client connection. |
-| Driver adapter | A small package that lets Prisma Client 7 talk to a database through a JavaScript driver (`@prisma/adapter-pg` for PostgreSQL). |
-| Spike | A short, time-boxed experiment to check that an approach works. |
+| RLS | Row Level Security, PostgreSQL policies controlling which rows a database role can access. |
 
 ## 1.5 References
 
 1. *Community Project & Skills Database — Developer Backlog v1.0* (the "backlog").
-2. *Community Project & Skills Management Backend API — PRD v1.0*, 3 November 2026 (the "PRD").
-3. Prisma ORM documentation: upgrade guide to Prisma ORM 7, Config reference, Generators reference.
-4. Supabase documentation: "Connect to your database" and "Prisma" guides.
+2. Supabase documentation: "Connect to your database" and Row Level Security guides.
 
 ## 1.6 Identifier scheme
 
@@ -63,32 +61,32 @@ Version 1 has **no** authentication, authorization, roles or project-lead concep
 
 ## 2.1 Context
 
-The database is the shared data layer. The backend API is its only intended client; there is no direct client access in version 1.
+The deliverable is the database itself: the schema and scripts are maintained in this repository and verified locally and on the intended Supabase project.
 
 ```
- Backend (Node.js + Prisma 7)  ──►  Supabase Session pooler (port 5432)  ──►  PostgreSQL
-  DATABASE_URL in each developer's .env                                        five tables
+ Database contributors  ──►  PostgreSQL 17 / Supabase  ──►  schema, data, checks
 ```
 
 ## 2.2 Ownership split
 
-Adapted from PRD section 10 to version 1.
+Current ownership split for the database-only project.
 
-| Database team owns | Backend team owns |
-|---|---|
-| Schema, keys, constraints, indexes, view, trigger, SQL files, sample data, ERD, data dictionary, decision log | Prisma schema file in the backend repository (kept identical to the SQL), API routes, input validation and normalisation, status-transition rules, transaction boundaries, error mapping, tests |
-| Supabase project, database password, connection string distribution | Local `.env` files, application configuration, never committing secrets |
-| Approving any change to table or column names | Telling the database team before relying on anything not in this document |
+| Database team owns |
+|---|
+| Schema, keys, constraints, indexes, views, triggers, SQL files, sample data, ERD, data dictionary, decision log, and database tests |
+| Supabase project, database password, connection string distribution, and safe database verification |
+| Approving changes to database names, structure, constraints, and run order |
 
-## 2.3 Scope decisions taken by the Database Domain Lead (2026-11-05)
+## 2.3 Current scope decisions (2026-12-06)
 
 | Question | Decision | Log |
 |---|---|---|
 | Authentication and authorization | Not in version 1; stay on the five tables | D-01 |
-| Roles and project lead | None; plain CRUD; `created_by_member_id` records the creator only | D-02 |
-| Status values | All four kept; the database checks the value, the backend owns transitions | D-03 |
-| Delete behaviour | `RESTRICT` in the database plus ordered cleanup in the backend | D-04 |
-| Engine, ORM | PostgreSQL (most stable fit: 17 on Supabase); Prisma ORM 7, JavaScript only | D-05, D-07 |
+| Roles and project lead | No database authorization or lead concept; `created_by_member_id` records the creator only | D-02 |
+| Status values | All four are accepted; the database checks values but does not enforce transitions | D-03 |
+| Delete behaviour | `RESTRICT`; database clients must remove dependent rows before parent rows | D-04 |
+| Engine | PostgreSQL 17; Supabase is the intended shared verification platform | D-05 |
+| Project scope | Database scripts and documentation only; no API or backend application | D-22 |
 | Deliverables | This SRS as PDF and Markdown; separate `requirements.md`, `data-dictionary.md`, `decisions.md` | — |
 | Environment | Supabase for everyone; each developer puts the connection URL in a `.env` file | D-18, D-19 |
 
@@ -100,31 +98,18 @@ Assumptions and constraints are in Appendix A, section 3.
 
 | Component | Version / policy | Notes |
 |---|---|---|
-| PostgreSQL | **17.x** as provided by Supabase. SQL written and verified for 15 to 17 (run on 16.15). | Supabase's changelog lists PostgreSQL 15 and 17 as current. Nothing in this project needs features newer than 15. |
+| PostgreSQL | **17.x** as provided by Supabase. The Coordinator confirms the scripts were verified on PostgreSQL 17 on 2026-12-06. | Nothing in this project needs features newer than PostgreSQL 15. |
 | Supabase | Hosted platform; free plan is enough for fictional data | Free projects can be paused after a period of inactivity; confirm Supabase's current policy when creating the project (OI-6). |
-| Node.js | **20.19.0 or newer; 22.x LTS recommended** | Prisma 7's stated minimum is 20.19.0. |
-| npm | The version shipped with Node | Commit `package-lock.json` and install with `npm ci`. |
-| `prisma` (CLI) and `@prisma/client` | **7.x**, both on the same exact version | Pin the exact version in `package.json` on first install and record it in the README. The workspace used to prepare this document could not query the npm registry, so no patch number is stated here. |
-| `@prisma/adapter-pg` | Same 7.x version as Prisma | Prisma Client 7 requires a driver adapter for every database. |
-| `pg` | Current stable release | Used by the adapter and by the smoke test. |
-| `dotenv` | Current stable release | Prisma 7 does not load `.env` automatically. |
-| `psql` | Optional; any current client | The Supabase SQL Editor can run all scripts, so nobody must install it. |
+| `psql` | PostgreSQL 17 client recommended | pgAdmin or Supabase SQL Editor can also run the SQL scripts. |
 | ERD tooling | Mermaid source (`erd.mmd`) and draw.io | The backlog names `erd.drawio` and `erd.png`; draw.io can import Mermaid. |
 
 ## 3.2 Choosing PostgreSQL 17
 
-The brief was "the most stable version for our project". The design uses only mainstream features: identity columns, `CHECK` constraints, a plain trigger, and a view with `security_invoker` (PostgreSQL 15 and later). Choosing the newest version Supabase offers as a mature release (17) avoids an upgrade soon, while the compatibility range 15 to 17 means a teammate on an older Supabase project is not blocked.
+The design uses identity columns, `CHECK` constraints, a plain trigger, and a view with `security_invoker` (PostgreSQL 15 and later). PostgreSQL 17 is the accepted target and its script verification is Coordinator-confirmed (D-05).
 
-## 3.3 Prisma 7 facts the team must know
+## 3.3 Retired application stack notes
 
-These are taken from Prisma's own upgrade and configuration documentation.
-
-- The connection URL is **not** in `schema.prisma`; it is set in `prisma.config.*` (here `prisma.config.js`).
-- Environment variables are **not** loaded automatically; the config file starts with `import 'dotenv/config'`. If `DATABASE_URL` is missing, every Prisma command fails, including `prisma generate`.
-- Prisma is an ES module package: set `"type": "module"` in `package.json` and use `import` syntax.
-- `new PrismaClient()` without an adapter fails; pass `new PrismaPg({ connectionString })`.
-- `prisma migrate dev` and `db push` no longer run `generate` for you; run `npx prisma generate` yourself.
-- The newer `prisma-client` generator is documented as producing TypeScript files. For a JavaScript-only team this is the main uncertainty (open item OI-1, section 8.3).
+Prisma and JavaScript setup notes in the original draft are historical only. Application development and ORM integration are out of scope under D-22.
 
 # 4. Data design
 
@@ -199,8 +184,8 @@ Every determinant above is a candidate key, so all five tables are in BCNF.
 
 - **No stored counts.** `member_count` is calculated by the view, so it can never disagree with the team rows.
 - **`status` is a checked text column, not a sixth table.** The values are a small closed set and the backlog fixes the table count at five.
-- **`project_role` is free text.** A roles table is out of scope in version 1. The cost is possible inconsistent spelling (`member` versus `Member`); the backend should use a constant list if it wants consistency.
-- **Case-sensitive skill names.** `Python` and `python` would be two skills. The backend normalises casing (gap G-04).
+- **`project_role` is free text.** A roles table is out of scope in version 1. A database client that needs consistent values should use an agreed list.
+- **Case-sensitive skill names.** `Python` and `python` would be two skills. Callers that need case-insensitive matching must normalize casing before insert.
 
 # 6. Database features
 
@@ -268,15 +253,15 @@ SELECT count(*) FROM projects WHERE title = 'Ghost Project';  -- 0
 
 Note: a failed or rolled-back insert still uses up an identity number, so IDs can have gaps.
 
-# 7. Environment: Supabase and the `.env` file
+# 7. Database environment and Supabase
 
 ## 7.1 Who does what
 
-| Person | Task |
+| Role | Task |
 |---|---|
-| Database Domain Lead | Creates the Supabase project, runs the SQL scripts, shares the connection string privately. |
-| Each backend developer | Creates their own `.env`, installs dependencies, runs the smoke test. |
-| Everyone | Never puts the connection string or password in GitHub (code, issues, pull requests, chat screenshots). |
+| Database Domain Lead | Owns the intended Supabase project, runs the reviewed SQL scripts, and shares connection details privately with database contributors. |
+| Database contributors | Use local PostgreSQL or the intended Supabase project to run and verify scripts. |
+| Everyone | Never commits or posts connection strings, passwords, or real personal data. |
 
 ## 7.2 Database Domain Lead: one-time setup
 
@@ -284,17 +269,17 @@ Note: a failed or rolled-back insert still uses up an identity number, so IDs ca
 2. In the project settings, note the PostgreSQL version (target 17.x; 15 and 16 also work).
 3. Open **Connect** in the dashboard and copy the **Session pooler** connection string (port 5432). Replace the password placeholder.
 4. Run the merged SQL scripts in order: `00_schema.sql`, `01_sample_data.sql`, `02_query_examples.sql`, `03_views.sql`, `04_triggers.sql`, and `05_transactions.sql`; run `checks/01_data_and_constraints.sql` after setup.
-5. D-17 is accepted. After the hardening script is reviewed and merged, run it on the intended Supabase project, then open Security Advisor and confirm it reports no exposed tables. Verify the backend's privileged database connection still works.
+5. D-17 is accepted. After the hardening script is reviewed and merged, run it on the intended Supabase project, then open Security Advisor and confirm it reports no exposed tables.
 6. Check the result with the queries in section 6 and the verification table in Appendix F.
-7. Send the connection string to each backend developer privately.
+7. Share the connection string privately only with authorized database contributors who need it.
 
 Scripts can also be run from a terminal: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/00_schema.sql`. If the SQL Editor wraps a script in its own transaction, run `05_transactions.sql` with `psql` instead (OI-6).
 
-## 7.3 Each developer: setup
+## 7.3 Database contributor setup
 
-1. Copy `.env.example` to `.env` and paste the connection string. Check that `.gitignore` contains `.env`.
-2. Install: `npm ci`. Generate the client: `npx prisma generate`.
-3. Run the smoke test: `node scripts/smoke.js` (Appendix E). It prints the member count and the view.
+1. Install PostgreSQL 17 or use pgAdmin/Supabase SQL Editor.
+2. Connect to a disposable local test database or to the intended Supabase project.
+3. Run the scripts in the documented order and save the PostgreSQL version and result of each check.
 
 If the database password contains special characters (`@ : / ? # %`), URL-encode them in the connection string.
 
@@ -303,141 +288,29 @@ If the database password contains special characters (`@ : / ? # %`), URL-encode
 | Type | Port | Network | Use here |
 |---|---|---|---|
 | Direct | 5432 | IPv6 only unless the paid IPv4 add-on is bought | Not recommended; fails on IPv4-only networks. |
-| **Session pooler** | **5432** | **IPv4** | **Recommended (D-19).** One `DATABASE_URL` for the app and Prisma commands. |
-| Transaction pooler | 6543 | IPv4 | For serverless functions. Needs `?pgbouncer=true` with Prisma because prepared statements are not supported. Not needed here. |
+| **Session pooler** | **5432** | **IPv4** | **Recommended (D-19).** Use for team connections from psql or pgAdmin. |
+| Transaction pooler | 6543 | IPv4 | Intended for serverless applications; not needed for this SQL project. |
 
 ## 7.5 Security rules
 
 - `.env` is git-ignored; `.env.example` holds placeholders only (backlog rule: no secrets in GitHub).
 - If a connection string is ever committed or posted, reset the database password in Supabase at once and tell the team.
 - Use fictional data only; the database is a test environment.
-- Optional hardening (PRD section 10: least-privilege account): create a dedicated database role for the backend instead of using the default `postgres` role, following Supabase's Prisma guide. Not required for fictional test data.
+- Keep database roles and credentials private; do not grant broad access to public client roles.
 - Row Level Security script `06_supabase_hardening.sql` (decision D-17) keeps Supabase's public Data API from exposing the tables.
 
-## 7.6 Troubleshooting
+## 7.6 Database connection troubleshooting
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Timeout or "can't reach `db.<ref>.supabase.co`" | Direct connection needs IPv6 | Use the Session pooler string. |
-| "prepared statement … already exists" | Transaction pooler used without `?pgbouncer=true` | Use the Session pooler string. |
-| `PrismaConfigEnvError` or "environment variable not found: DATABASE_URL" | `.env` missing or not loaded | Copy `.env.example` to `.env`; keep `import 'dotenv/config'` in `prisma.config.js` and in the entry file. |
+| "prepared statement … already exists" | Transaction pooler used for a persistent session | Use the Session pooler string. |
 | "password authentication failed" | Wrong password or unencoded special character | Re-copy the string; URL-encode the password; reset it in Supabase if needed. |
-| Error about creating `PrismaClient` | No adapter passed | Use the client code in Appendix E. |
 | "relation … already exists" when running a script | Script already run | Expected (NFR-08). Do not re-run schema scripts on a populated database. |
 
-# 8. Backend integration contract
+# 8. Backend integration (out of scope)
 
-## 8.1 What is guaranteed and what is not
-
-Guaranteed by the database: the rules in section 4.3 and the trigger in section 6.3. Not provided by the database: authentication, permissions, status transition rules, audit logging, soft delete, case-insensitive name matching. Do not add columns or tables to compensate; record a gap with the Database team (PRD Appendix B).
-
-## 8.2 Naming: database to Prisma
-
-| Database | Prisma model | Client accessor | Notes |
-|---|---|---|---|
-| `members` | `Member` | `prisma.member` | `member_id` → `memberId`, `full_name` → `fullName`, `joined_at` → `joinedAt` |
-| `skills` | `Skill` | `prisma.skill` | `skill_name` → `skillName` |
-| `member_skills` | `MemberSkill` | `prisma.memberSkill` | Composite key `memberId_skillId` |
-| `projects` | `Project` | `prisma.project` | `created_by_member_id` → `createdByMemberId`; relation `creator` |
-| `project_members` | `ProjectMember` | `prisma.projectMember` | Composite key `projectId_memberId`; `project_role` → `projectRole` |
-
-Rules: database `snake_case` ↔ Prisma `camelCase` using `@map`; tables plural ↔ models singular using `@@map`; constraint and index names are written into the schema with `map:` so they match the database exactly. Relation fields: `skillLinks`, `projectLinks`, `createdProjects` on `Member`; `memberLinks` on `Skill`; `teamLinks` on `Project`. JSON field names in the API are the backend's choice; using the Prisma field names (`memberId`, `fullName`) is suggested for consistency.
-
-## 8.3 Project setup and the generator spike
-
-Files (full text in Appendix E): `package.json` with `"type": "module"`, `prisma.config.js`, `prisma/schema.prisma`, `.env.example`, `src/lib/prisma.js`, `scripts/smoke.js`.
-
-**Spike (open item OI-1) — backend lead, about ten minutes, before writing application code**
-
-1. `npm install prisma@7 @prisma/client@7 @prisma/adapter-pg pg dotenv`, then copy the Appendix E files and a real `.env`.
-2. `npx prisma generate` succeeds.
-3. `node scripts/smoke.js` prints a member count and the view rows.
-
-*Pass:* all three work with `provider = "prisma-client-js"`. *Fail:* record the error in `decisions.md` (D-07) and decide together with the Database lead. Prisma's documentation describes the newer `prisma-client` generator as emitting TypeScript, so the options are to accept generated `.ts` files inside an otherwise JavaScript project, or to use Prisma 6 (JavaScript-first) for this educational project. The team asked for Prisma 7; this check exists so the choice is made on evidence.
-
-## 8.4 CRUD guide
-
-| Table | Create | Read | Update | Delete |
-|---|---|---|---|---|
-| `members` | `member.create({ data: { fullName, email, bio } })` | `findUnique({ where: { memberId } })`, `findUnique({ where: { email } })`, `findMany` | `update({ where: { memberId }, data })` | Remove `memberSkill` and `projectMember` rows first; blocked while the member created projects |
-| `skills` | `skill.create({ data: { skillName } })` | `findUnique({ where: { skillName } })`, `findMany` | `update` | Remove `memberSkill` rows first |
-| `member_skills` | `memberSkill.create({ data: { memberId, skillId } })` | `findMany({ where: { memberId } })` or `{ skillId }` | None (no attributes) — delete and create | `delete({ where: { memberId_skillId: { memberId, skillId } } })` |
-| `projects` | `project.create` with a nested first team row (8.6) | `findMany({ where: { status } })`, `findUnique({ where: { projectId } })` | `update({ where: { projectId }, data: { status } })` — never send `updatedAt` | Remove `projectMember` rows first |
-| `project_members` | `projectMember.create({ data: { projectId, memberId, projectRole } })` | `findMany({ where: { projectId }, include: { member: true } })` | `update({ where: { projectId_memberId: {…} }, data: { projectRole } })` | `delete({ where: { projectId_memberId: {…} } })` |
-
-General rules:
-
-- Never send `*Id` values on create for tables with identity keys; the database assigns them.
-- Trim all text; lower-case `email`; normalise `skillName` casing. Validate `status` against `['planned', 'active', 'completed', 'paused']` before writing.
-- For lists, order by a stable column (usually the primary key) and use `take`/`skip` or a cursor on the primary key.
-- Read the view with `$queryRaw` (it is not modelled in `schema.prisma`).
-
-## 8.5 Delete rules
-
-Every foreign key is `RESTRICT`. To delete a parent, delete its link rows in the same transaction.
-
-```js
-// Delete a member (fails with P2003 if the member created projects)
-await prisma.$transaction([
-  prisma.memberSkill.deleteMany({ where: { memberId } }),
-  prisma.projectMember.deleteMany({ where: { memberId } }),
-  prisma.member.delete({ where: { memberId } }),
-]);
-```
-
-## 8.6 Transactions
-
-Create a project and its first team row atomically (a nested write runs in one transaction):
-
-```js
-const project = await prisma.project.create({
-  data: {
-    title,
-    description,
-    status: 'planned',
-    creator: { connect: { memberId } },
-    teamLinks: { create: [{ member: { connect: { memberId } } }] }, // project_role defaults to 'member'
-  },
-});
-```
-
-Use `prisma.$transaction([...])` for fixed lists of operations and `prisma.$transaction(async (tx) => {...})` when later steps depend on earlier results.
-
-## 8.7 Status values and suggested transitions
-
-The database accepts any of the four values at any time. The backend should enforce transitions (PRD FR-14). The table below is a **suggestion** for the backend lead and community to approve; it is not enforced by the database.
-
-| From ↓ / To → | planned | active | paused | completed |
-|---|---|---|---|---|
-| planned | — | allowed | allowed | not allowed |
-| active | not allowed | — | allowed | allowed |
-| paused | not allowed | allowed | — | allowed |
-| completed | not allowed | not allowed | not allowed | — |
-
-```js
-export const PROJECT_STATUSES = ['planned', 'active', 'completed', 'paused'];
-```
-
-## 8.8 Error mapping
-
-| Situation | SQLSTATE | Prisma error code | Suggested HTTP status |
-|---|---|---|---|
-| Duplicate email, skill name, member–skill pair, project–member pair | `23505` | `P2002` | 409 |
-| Insert refers to a row that does not exist (bad `skillId`, `memberId`, `projectId`, creator) | `23503` | `P2003` | 422 (or 404 if the missing row is in the URL) |
-| Delete blocked by `RESTRICT` (rows still reference it) | `23001` | `P2003` | 409 |
-| Required value missing | `23502` | `P2011` | 422 |
-| Check rule broken (bad status, blank text, bad email) | `23514` | Not a documented named code; check in the spike | 422 — prefer validating first so this never happens |
-| Update or delete by key finds no row | — | `P2025` | 404 |
-| Anything else | — | — | 500, logged with a correlation ID, never returning raw SQL |
-
-PostgreSQL reports `23001` (`restrict_violation`) for deletes blocked by `ON DELETE RESTRICT`, and `23503` (`foreign_key_violation`) for inserts that reference a missing row. A local PostgreSQL 18.6 run on 2026-12-05 observed `23001` for the four RESTRICT cases. Rerun CHK-01 after updating its expectations; PostgreSQL 15–17 still need verification. Prisma codes follow Prisma's documented error reference; confirm in the spike that they surface the same way through the driver adapter.
-
-## 8.9 Change process
-
-1. Open a GitHub issue (backlog template) describing the change and who is affected.
-2. Add an entry to `decisions.md`.
-3. In the same pull request update the SQL, the data dictionary, the ERD and `schema.prisma`. The Coordinator reviews schema changes (backlog rule). Backend developers are notified before the change is applied to the shared database.
-4. Drift check: run `npx prisma db pull --print` (check the flag in your Prisma version) and compare with the committed `schema.prisma`; differences in names are expected only for `@map` entries.
+The original API and Prisma integration text has been retired under D-22. No backend work or acceptance criteria remain in the database project.
 
 # 9. Quality and verification
 
@@ -445,24 +318,23 @@ PostgreSQL reports `23001` (`restrict_violation`) for deletes blocked by `ON DEL
 |---|---|
 | Database constraints | The `sql/checks/` script, with the expected results in Appendix F. Run after every schema change. |
 | Trigger, view, transaction | Statements in section 6; expected results in Appendix F. |
-| Backend data access | Integration tests against the shared test database using only rows the test itself creates (for example emails like `test-<run-id>@example.com`), cleaned up afterwards (D-18). |
-| Documentation | Review DB-04: ERD, data dictionary, SQL and `schema.prisma` use identical names. |
+| Backend data access | Out of scope under D-22. |
+| Documentation | Review DB-04: ERD, data dictionary, and SQL use identical database names. |
 
-Verification evidence: the SQL in Appendix D was previously run on PostgreSQL 16.15. The team also reported a clean setup on PostgreSQL 18.6 on 2026-12-05, with all 21 rejection cases and the behavior checks passing; the trigger, view, commit, and rollback examples were exercised. **Still to verify:** PostgreSQL 17 compatibility, applying RLS and checking Security Advisor on the intended Supabase project, and the backend's Prisma integration.
+Verification evidence: the SQL in Appendix D was previously run on PostgreSQL 16.15. The team also reported a clean setup on PostgreSQL 18.6 on 2026-12-05, with all 21 rejection cases and the behavior checks passing; the trigger, view, commit, and rollback examples were exercised. The Coordinator confirms PostgreSQL 17 verification on 2026-12-06. **Still to verify:** apply RLS and check Security Advisor on the intended Supabase project.
 
-# 10. Delivery plan and handoff
+# 10. Delivery plan and database closeout
 
 | # | Work | Owner | Status |
 |---|---|---|---|
 | 1 | Record schema decisions and approve D-17 | Coordinator + Database Domain Lead | Decisions recorded; D-17 accepted |
 | 2 | Deliver the five-table schema, indexes, sample data, queries, view, trigger, and transaction script | PostgreSQL Developer + SQL Developer | Merged to `main` |
 | 3 | Deliver constraint and behavior checks | SQL Developer + Coordinator | Merged; team reported 21/21 rejection checks passing on PostgreSQL 18.6 |
-| 4 | Add the RLS hardening script | Database team | Added on the current feature branch; review and merge pending |
-| 5 | Verify target PostgreSQL 17 compatibility and apply RLS on the intended Supabase project | Database Domain Lead | Pending |
-| 6 | Complete Prisma generator spike, smoke test, and backend handoff | Backend lead + Database Domain Lead | Pending; see OI-1 and OI-5 |
-| 7 | Run final integration against the finished database | Backend lead + Database Domain Lead | Pending |
+| 4 | Add and review the RLS hardening script | Database team | Added on the current feature branch; review and merge pending |
+| 5 | Verify target PostgreSQL 17 compatibility | Database Domain Lead | Coordinator-confirmed complete on 2026-12-06 |
+| 6 | Apply RLS on the intended Supabase project and check Security Advisor | Database Domain Lead | Pending |
 
-**Handoff checklist for the backend team:** ER diagram · data dictionary · constraint list · Prisma schema · `.env.example` and connection instructions · error mapping · suggested status transitions · gaps register · decision log · name of the Database contact for questions.
+**Database closeout checklist:** ER diagram · data dictionary · schema and SQL scripts · constraint and behavior checks · accepted decisions · PostgreSQL 17 verification · intended Supabase RLS verification.
 
 Working conventions (branches `feature/DB-01-schema`, one reviewer per PR, no secrets) follow the backlog.
 
@@ -470,24 +342,21 @@ Working conventions (branches `feature/DB-01-schema`, one reviewer per PR, no se
 
 | ID | Risk | Mitigation |
 |---|---|---|
-| R-01 | Prisma 7's generator may not suit a JavaScript-only project | Spike OI-1 before writing application code |
-| R-02 | Backend tests change other people's rows in the shared database | Test-data naming rule; per-developer projects as an alternative (D-18) |
 | R-03 | University networks block IPv6; free projects may pause | Session pooler (D-19); check Supabase's policy; keep the SQL scripts as the way to rebuild |
-| R-04 | The PRD expects authentication, roles and deactivation | Gaps G-01 to G-04 are written down; agree "version 1 is plain CRUD" at the joint meeting |
-| R-05 | Case-sensitive uniqueness lets near-duplicates in | Backend normalisation; email check already forces lower-case |
 | R-06 | A connection string leaks | `.env` git-ignored; reset the password immediately; reviewers' PR checklist |
-| R-07 | The backlog lists ORM and hosting as out of scope | Decision D-06; Prisma code lives in the backend repository |
 
 | ID | Open item | Who |
 |---|---|---|
-| OI-1 | Prisma 7 generator for plain JavaScript (section 8.3) | Backend lead |
+| OI-1 | Prisma generator decision | Closed; backend integration is out of scope (D-22) |
 | OI-2 | Define a safe reset procedure for the shared test database | Database Domain Lead |
-| OI-3 | Confirm the reading of "keep both features" for deletes (D-04) | Database Domain Lead |
+| OI-3 | Confirm delete behavior wording in D-04 | Closed; clarified as RESTRICT with dependent-row cleanup |
 | OI-4 | On the intended Supabase project, verify D-17 RLS behavior and Security Advisor results | Database Domain Lead |
-| OI-5 | Confirm the reviewer for `schema.prisma` changes; the file belongs in the backend repository (D-06) | Backend lead + Database Domain Lead |
+| OI-5 | Confirm `schema.prisma` ownership and review | Closed; ORM integration is out of scope (D-22) |
 | OI-6 | Confirm on the real project: PostgreSQL version shown, SQL Editor handling of `BEGIN`/`COMMIT`, free-plan pausing | Database Domain Lead |
 
 # Appendix A — Requirements
+
+Backend API requirements in this original appendix are historical only. D-22 makes them inactive; current acceptance covers database deliverables and Supabase verification.
 
 ## A.1 Purpose and scope
 
@@ -649,6 +518,8 @@ The backend is responsible for: input validation and normalisation (trim text, l
 
 # Appendix B — Data dictionary
 
+Prisma model names and fields below are historical mapping notes only. The active database contract is the PostgreSQL schema and SQL scripts.
+
 ## B.1 Conventions
 
 | Topic | Rule |
@@ -779,6 +650,8 @@ Primary-key and unique constraints create their own indexes. The indexes below a
 
 # Appendix C — Decision log
 
+This appendix preserves prior context; D-22 supersedes backend-specific integration decisions for the current project scope.
+
 | Item | Value |
 |---|---|
 | Version | 1.0 (draft for team review) |
@@ -803,7 +676,7 @@ Record every later change to names, constraints, file order or scope here, in th
 **Status:** Accepted (wording interpreted; **please confirm**). **Context:** The decision was "keep both features" in answer to: RESTRICT is final, with the backend handling soft delete. **Decision:** Every foreign key is `ON DELETE RESTRICT`. The backend deletes link rows first, in one transaction, then the parent row. Version 1 has no `is_active` or archive column, so there is no true soft delete; a project is "retired" by setting its status to `paused` or `completed`. **Consequence:** Deleting a member who created projects is blocked until those projects are deleted or their creator is changed (an ordinary update of `created_by_member_id`). Adding soft delete later is gap G-01.
 
 ### D-05 PostgreSQL 17 on Supabase; SQL written for 15–17
-**Status:** Accepted. **Context:** "Most stable version for our project." **Decision:** Use the PostgreSQL 17 version Supabase provides. The project needs no feature newer than PostgreSQL 15, and the only 15-and-later feature used is `security_invoker` on the view. SQL was run and verified on PostgreSQL 16.15. **Consequence:** If a team member's Supabase project is on 15 or 16, the scripts still work.
+**Status:** Accepted. **Context:** "Most stable version for our project." **Decision:** Use PostgreSQL 17. The project needs no feature newer than PostgreSQL 15, and the only 15-and-later feature used is `security_invoker` on the view. The Coordinator confirms scripts were verified on PostgreSQL 17 on 2026-12-06; earlier records document PostgreSQL 16.15 and a team-reported clean run on PostgreSQL 18.6. **Consequence:** PostgreSQL 17 is the accepted compatibility target.
 
 ### D-06 Prisma and Supabase are documented as integration artefacts, not as SQL-repository code
 **Status:** Accepted; backlog scope change to be acknowledged by the Coordinator. **Context:** Backlog v1.0 lists ORM and hosting as out of scope and says the SQL repository has no package manager or application runtime. **Decision:** The SQL repository stays SQL and documentation only. The Prisma schema, config and client code appear in the SRS appendices and live in the **backend** repository. Supabase hosting is the shared environment for running the scripts. **Consequence:** Nothing in the SQL repository changes shape. The Coordinator should note this decision at DES-04.
@@ -839,7 +712,7 @@ Record every later change to names, constraints, file order or scope here, in th
 **Status:** Accepted. **Decision:** `project_member_summary` is created `WITH (security_invoker = true)` and counts with `LEFT JOIN`, so projects with no team show 0. `member_count` is cast to `integer` so JavaScript receives a number, not a `BigInt`. **Consequence:** Requires PostgreSQL 15 or newer. Prisma accesses the view with `$queryRaw`.
 
 ### D-17 Enable Row Level Security on Supabase
-**Status:** Accepted; **To verify** on the intended project. **Context:** Supabase exposes tables in the `public` schema through its Data API, which is reachable with the project's public key. **Decision:** `sql/06_supabase_hardening.sql` enables Row Level Security on all five tables with no policies, so `anon` and `authenticated` API roles cannot access rows. The backend connects with a privileged database role. **Consequence:** After running it, check Supabase Security Advisor and verify the backend connection. Kept out of `00_schema.sql` so the core schema stays plain PostgreSQL.
+**Status:** Accepted; **To verify** on the intended project. **Context:** Supabase exposes tables in the `public` schema through its Data API, which is reachable with the project's public key. **Decision:** `sql/06_supabase_hardening.sql` enables Row Level Security on all five tables with no policies, so `anon` and `authenticated` API roles cannot access rows. **Consequence:** After running it, check Supabase Security Advisor. Kept out of `00_schema.sql` so the core schema stays plain PostgreSQL.
 
 ### D-18 One shared Supabase database, connection string shared privately
 **Status:** Accepted (shared database); alternative **Proposed**. **Decision:** The Database Domain Lead creates one Supabase project. The connection string is given to teammates privately (password manager or direct message), never in GitHub, issues or pull requests, and each developer puts it in their own `.env`. **Risk:** Backend testing can change or delete other people's rows. **Alternative:** each developer creates their own free Supabase project and runs the same scripts, which removes the collision risk at the cost of nine more setups. Decide before the backend starts writing tests.
@@ -852,6 +725,9 @@ Record every later change to names, constraints, file order or scope here, in th
 
 ### D-21 Scripts are not re-runnable and never drop data
 **Status:** Accepted. **Decision:** `00_schema.sql` uses plain `CREATE` statements without `IF NOT EXISTS` and without `DROP`. Running it a second time fails with "already exists" and changes nothing. **Consequence:** A way to reset the shared test database (for example a dev-only reset script kept outside `00_schema.sql`) is still needed and is open item OI-2 in the SRS.
+
+### D-22 Database-only project; backend integration is out of scope
+**Status:** Accepted by the Coordinator on 2026-12-06. **Decision:** The project deliverables are the PostgreSQL schema, SQL scripts, checks, database documentation, and Supabase verification. No API, backend application, Prisma setup, or backend integration/handoff is required. Backend-specific material in the original SRS and requirements is historical reference only and is not part of current acceptance. This supersedes backend integration items in D-06 to D-08, D-10, D-11, and D-20 and closes backend-related open items OI-1 and OI-5. **Remaining database closeout:** review and merge the D-17 script, then verify it on the intended Supabase project.
 
 
 # Appendix D — SQL specification
@@ -988,170 +864,13 @@ COMMIT;
 
 Run order on a new database: `00` → `01` (sample data) → `02` (examples) → `03` → `04` → `05` (transactions) → `checks/01` (verification). Run `06` only on the intended Supabase project after the core schema is reviewed; it enables RLS without creating policies. Files `01`, `02` and `05` belong to the SQL Developer; examples of the transaction are in section 6.4.
 
-# Appendix E — Prisma and backend files
+# Appendix E — Retired backend notes (D-22)
 
-## E.1 `package.json` (excerpt)
-
-```json
-{
-  "name": "community-backend",
-  "private": true,
-  "type": "module",
-  "engines": { "node": ">=20.19.0" },
-  "dependencies": {
-    "@prisma/client": "7.x.y",
-    "@prisma/adapter-pg": "7.x.y",
-    "dotenv": "<current>",
-    "pg": "<current>"
-  },
-  "devDependencies": { "prisma": "7.x.y" }
-}
-```
-
-Replace `7.x.y` with the exact version installed on first run, the same for all three Prisma packages; keep `package-lock.json` committed.
-
-## E.2 `prisma.config.js`
-
-```js
-import 'dotenv/config';
-import { defineConfig, env } from 'prisma/config';
-
-export default defineConfig({
-  schema: 'prisma/schema.prisma',
-  datasource: {
-    url: env('DATABASE_URL'),
-  },
-});
-```
-
-## E.3 `.env.example` (committed) and `.gitignore` lines
-
-```
-# Copy to .env. NEVER commit .env.
-# Supabase dashboard > Connect > Session pooler (port 5432). Get the password from the Database Domain Lead privately.
-DATABASE_URL="postgresql://postgres.[PROJECT-REF]:[PASSWORD]@[POOLER-HOST]:5432/postgres"
-```
-
-```
-.env
-node_modules/
-```
-
-## E.4 `src/lib/prisma.js`
-
-```js
-import 'dotenv/config';
-import { PrismaClient } from '@prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
-
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
-
-export const prisma = new PrismaClient({ adapter });
-```
-
-## E.5 `scripts/smoke.js`
-
-```js
-import { prisma } from '../src/lib/prisma.js';
-
-console.log('members:', await prisma.member.count());
-console.log(
-  await prisma.$queryRaw`
-    SELECT project_id, title, status, member_count
-    FROM project_member_summary
-    ORDER BY project_id`
-);
-await prisma.$disconnect();
-```
-
-## E.6 `prisma/schema.prisma`
-
-```prisma
-// prisma/schema.prisma  |  Community Project & Skills Database v1.0
-// Hand-maintained to match sql/00_schema.sql (decision D-08). Do not run `prisma migrate dev` on the shared database.
-// Prisma 7: the connection URL is NOT set here; it is set in prisma.config.js.
-
-generator client {
-  provider = "prisma-client-js" // see decision D-07 / open item OI-1 (spike before relying on this)
-}
-
-datasource db {
-  provider = "postgresql"
-}
-
-model Member {
-  memberId        Int             @id(map: "pk_members") @default(autoincrement()) @map("member_id")
-  fullName        String          @map("full_name")
-  email           String          @unique(map: "uq_members_email")
-  bio             String          @default("")
-  joinedAt        DateTime        @default(now()) @map("joined_at") @db.Timestamptz(6)
-
-  skillLinks      MemberSkill[]
-  projectLinks    ProjectMember[]
-  createdProjects Project[]       @relation("ProjectCreator")
-
-  @@map("members")
-}
-
-model Skill {
-  skillId     Int           @id(map: "pk_skills") @default(autoincrement()) @map("skill_id")
-  skillName   String        @unique(map: "uq_skills_skill_name") @map("skill_name")
-
-  memberLinks MemberSkill[]
-
-  @@map("skills")
-}
-
-model MemberSkill {
-  memberId Int    @map("member_id")
-  skillId  Int    @map("skill_id")
-
-  member   Member @relation(fields: [memberId], references: [memberId], onDelete: Restrict, onUpdate: Restrict, map: "fk_member_skills_member")
-  skill    Skill  @relation(fields: [skillId], references: [skillId], onDelete: Restrict, onUpdate: Restrict, map: "fk_member_skills_skill")
-
-  @@id([memberId, skillId], map: "pk_member_skills")
-  @@index([skillId], map: "ix_member_skills_skill_id")
-  @@map("member_skills")
-}
-
-model Project {
-  projectId         Int             @id(map: "pk_projects") @default(autoincrement()) @map("project_id")
-  title             String
-  description       String          @default("")
-  status            String          @default("planned") // planned | active | completed | paused (CHECK in database)
-  createdByMemberId Int             @map("created_by_member_id")
-  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6) // set by database trigger; no @updatedAt (D-11)
-
-  creator           Member          @relation("ProjectCreator", fields: [createdByMemberId], references: [memberId], onDelete: Restrict, onUpdate: Restrict, map: "fk_projects_created_by")
-  teamLinks         ProjectMember[]
-
-  @@index([status], map: "ix_projects_status")
-  @@index([createdByMemberId], map: "ix_projects_created_by_member_id")
-  @@map("projects")
-}
-
-model ProjectMember {
-  projectId   Int      @map("project_id")
-  memberId    Int      @map("member_id")
-  projectRole String   @default("member") @map("project_role")
-  joinedAt    DateTime @default(now()) @map("joined_at") @db.Timestamptz(6)
-
-  project     Project  @relation(fields: [projectId], references: [projectId], onDelete: Restrict, onUpdate: Restrict, map: "fk_project_members_project")
-  member      Member   @relation(fields: [memberId], references: [memberId], onDelete: Restrict, onUpdate: Restrict, map: "fk_project_members_member")
-
-  @@id([projectId, memberId], map: "pk_project_members")
-  @@index([memberId], map: "ix_project_members_member_id")
-  @@map("project_members")
-}
-
-// Not modelled in Prisma: view project_member_summary (read with $queryRaw), the updated_at trigger,
-// and CHECK constraints (the database enforces them; Prisma does not represent them).
-```
+Prisma and application examples from the original draft have been removed from the active specification. Backend development is not a project deliverable.
 
 # Appendix F — Verification results
 
-Expected results for CHK-01 on a seeded database created from the Appendix D files. The team reported a clean PostgreSQL 18.6 run on 2026-12-05: all 21 rejection cases passed, including the four `ON DELETE RESTRICT` cases reporting `23001`; the behavior checks also passed. PostgreSQL 17 compatibility and RLS behavior on the intended Supabase project remain to be verified.
+Expected results for CHK-01 on a seeded database created from the Appendix D files. The team reported a clean PostgreSQL 18.6 run on 2026-12-05: all 21 rejection cases passed, including the four `ON DELETE RESTRICT` cases reporting `23001`; the behavior checks also passed. The Coordinator confirms the scripts were verified on PostgreSQL 17 on 2026-12-06. RLS behavior on the intended Supabase project remains to be verified.
 
 | # | Case | Expected result | Observed SQLSTATE |
 |---|---|---|---|

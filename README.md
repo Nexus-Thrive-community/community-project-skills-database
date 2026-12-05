@@ -1,17 +1,17 @@
 # Community Project & Skills Database
 
-PostgreSQL database for community members, skills, projects, and project teams, with SQL scripts and backend handoff documentation. This repository is the SQL source of truth; backend application code belongs in the backend repository.
+PostgreSQL database for community members, skills, projects, and project teams. This is a database-only project: the repository contains the schema, SQL scripts, checks, and database documentation. No backend application or API is required.
 
 ## Project status
 
-**Core SQL implementation is merged.** The five-table schema, supporting scripts, views, trigger, transaction example, and constraint checks are on `main`. D-17 is accepted; this branch adds `sql/06_supabase_hardening.sql`. Applying and verifying RLS on the intended Supabase project remains open. The team has reported a clean run on PostgreSQL 18.6; PostgreSQL 17 compatibility also remains open.
+**Core database implementation and PostgreSQL verification are complete.** The Coordinator confirms the scripts were verified on PostgreSQL 17 (2026-12-06); the team also reported a clean run and passing checks on PostgreSQL 18.6. D-17 is accepted, and this branch adds `sql/06_supabase_hardening.sql`. Review and merge that script, then apply it only to the intended Supabase project and verify its Security Advisor results. Backend work is out of scope (D-22).
 
 ## Repository contents
 
 ```text
 .
 ├── diagrams/                 # ER diagram source and exports
-├── docs/                     # Project handoff documents
+├── docs/                     # Database specification and team documentation
 ├── sql/
 │   └── checks/               # Non-destructive constraint and behavior checks
 ├── .github/
@@ -44,13 +44,13 @@ For a clean local PostgreSQL setup, run scripts against an empty database in thi
 6. `sql/05_transactions.sql`
 7. `sql/checks/01_data_and_constraints.sql`
 
-After the reviewed core scripts are merged and installed, run `sql/06_supabase_hardening.sql` only on the intended Supabase project. D-17 is accepted. It is safe to rerun; with no policies, RLS blocks `anon` and `authenticated` row access. Verify the backend's privileged connection and Supabase Security Advisor after applying it.
+After the reviewed core scripts are merged and installed, run `sql/06_supabase_hardening.sql` only on the intended Supabase project. D-17 is accepted. It is safe to rerun; with no policies, RLS blocks `anon` and `authenticated` row access. Check the Supabase Security Advisor after applying it.
 
 The schema and demonstration scripts are not all re-runnable; read each script's header before running it. None of the scripts drops data.
 
 ## Documentation
 
-- `docs/SRS.md` — requirements and backend handoff
+- `docs/SRS.md` — database requirements, SQL specification, and verification results
 - `docs/requirements.md` — scope, requirements, use cases, and acceptance criteria
 - `docs/data-dictionary.md` — tables, columns, constraints, indexes, and relationships
 - `decisions.md` — accepted decisions and items awaiting Coordinator review

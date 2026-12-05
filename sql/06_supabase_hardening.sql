@@ -1,7 +1,7 @@
 -- 06_supabase_hardening.sql | Enable RLS on the five public application tables.
 -- Decision D-17 is accepted. Run only after 00_schema.sql on the intended Supabase project.
 -- No policies are created: anon/authenticated API roles cannot access rows until policies exist.
--- The backend must connect with its privileged database role.
+-- Database administrator roles with BYPASSRLS retain their administrative access.
 -- This script is safe to re-run; it does not drop data, grants, or policies.
 
 BEGIN;
