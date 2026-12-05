@@ -171,4 +171,3 @@ BEGIN
 END;
 $chk01_behavior$;
 ROLLBACK;
-
