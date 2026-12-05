@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Version | 1.0 (draft for team review) |
+| Version | 1.0 (implementation baseline; integration verification pending) |
 | Date | 2026-11-05 |
-| Owner | Database Domain Lead (Database Designer role); approval by the Coordinator at design review DES-04 |
+| Owner | Database Domain Lead (Database Designer role); decisions are tracked in `decisions.md` |
 | Inputs | Database Backlog v1.0; Backend API PRD v1.0 (3 Nov 2026); decisions made by the Database Domain Lead on 2026-11-05 |
 
 ## 1. Purpose and scope

@@ -4,7 +4,7 @@ PostgreSQL database for community members, skills, projects, and project teams, 
 
 ## Project status
 
-**Design review required before implementation.** The SRS and data dictionary are draft v1.0. The Coordinator should record the DES-04 decisions in `decisions.md` before contributors implement schema changes.
+**Core SQL implementation is merged.** The five-table schema, supporting scripts, views, trigger, transaction example, and constraint checks are on `main`. D-17 is accepted; this branch adds `sql/06_supabase_hardening.sql`. Applying and verifying RLS on the intended Supabase project remains open. The team has reported a clean run on PostgreSQL 18.6; PostgreSQL 17 compatibility also remains open.
 
 ## Repository contents
 
@@ -21,7 +21,7 @@ PostgreSQL database for community members, skills, projects, and project teams, 
 └── README.md
 ```
 
-The five planned tables are `members`, `skills`, `member_skills`, `projects`, and `project_members`. See `docs/data-dictionary.md` for the detailed schema contract.
+The five core tables are `members`, `skills`, `member_skills`, `projects`, and `project_members`. See `docs/data-dictionary.md` for the detailed schema contract.
 
 ## Team workflow
 
@@ -34,7 +34,7 @@ The five planned tables are `members`, `skills`, `member_skills`, `projects`, an
 
 ## SQL run order
 
-After design approval, run scripts against an empty PostgreSQL 15–17 database in this order:
+For a clean local PostgreSQL setup, run scripts against an empty database in this order:
 
 1. `sql/00_schema.sql`
 2. `sql/01_sample_data.sql`
@@ -42,10 +42,11 @@ After design approval, run scripts against an empty PostgreSQL 15–17 database 
 4. `sql/03_views.sql`
 5. `sql/04_triggers.sql`
 6. `sql/05_transactions.sql`
-7. `sql/06_supabase_hardening.sql` — only after D-17 is approved
-8. `sql/checks/01_data_and_constraints.sql`
+7. `sql/checks/01_data_and_constraints.sql`
 
-Scripts `00` through `06` are planned deliverables and may not exist until their issues are assigned and merged. Follow each script's header and the SRS before running it. The schema script is intentionally not re-runnable and contains no `DROP` statements.
+After the reviewed core scripts are merged and installed, run `sql/06_supabase_hardening.sql` only on the intended Supabase project. D-17 is accepted. It is safe to rerun; with no policies, RLS blocks `anon` and `authenticated` row access. Verify the backend's privileged connection and Supabase Security Advisor after applying it.
+
+The schema and demonstration scripts are not all re-runnable; read each script's header before running it. None of the scripts drops data.
 
 ## Documentation
 

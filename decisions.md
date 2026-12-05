@@ -2,10 +2,10 @@
 
 | Item | Value |
 |---|---|
-| Version | 1.0 (draft for team review) |
+| Version | 1.0 (implementation baseline; integration verification pending) |
 | Date | 2026-11-05 |
 | Maintained by | Coordinator (per backlog); drafted by the Database Domain Lead |
-| Statuses | **Accepted** = decided by the Database Domain Lead on 2026-11-05. **Proposed** = recommended in this document, not yet decided; needs approval at design review (DES-04). **To verify** = depends on a fact that must be checked on the real Supabase project or in a Prisma spike. |
+| Statuses | **Accepted** = recorded as a team decision. **Proposed** = recommended but not yet accepted. **To verify** = depends on a fact that must be checked on the intended Supabase project or in a Prisma spike. |
 
 Record every later change to names, constraints, file order or scope here, in the same pull request that changes the schema.
 
@@ -60,7 +60,7 @@ Record every later change to names, constraints, file order or scope here, in th
 **Status:** Accepted. **Decision:** `project_member_summary` is created `WITH (security_invoker = true)` and counts with `LEFT JOIN`, so projects with no team show 0. `member_count` is cast to `integer` so JavaScript receives a number, not a `BigInt`. **Consequence:** Requires PostgreSQL 15 or newer. Prisma accesses the view with `$queryRaw`.
 
 ### D-17 Enable Row Level Security on Supabase
-**Status:** Accepted; **To verify** on the real project. **Context:** Supabase exposes tables in the `public` schema through its Data API, which is reachable with the project's public key. **Decision:** An optional script enables Row Level Security on all five tables with no policies, so that API returns nothing. Prisma connects with a privileged database role and is unaffected. **Consequence:** After running it, check Supabase's Security Advisor in the dashboard. Kept out of `00_schema.sql` so the core schema stays plain PostgreSQL.
+**Status:** Accepted; **To verify** on the intended project. **Context:** Supabase exposes tables in the `public` schema through its Data API, which is reachable with the project's public key. **Decision:** `sql/06_supabase_hardening.sql` enables Row Level Security on all five tables with no policies, so `anon` and `authenticated` API roles cannot access rows. The backend connects with a privileged database role. **Consequence:** After running it, check Supabase Security Advisor and verify the backend connection. Kept out of `00_schema.sql` so the core schema stays plain PostgreSQL.
 
 ### D-18 One shared Supabase database, connection string shared privately
 **Status:** Accepted (shared database); alternative **Proposed**. **Decision:** The Database Domain Lead creates one Supabase project. The connection string is given to teammates privately (password manager or direct message), never in GitHub, issues or pull requests, and each developer puts it in their own `.env`. **Risk:** Backend testing can change or delete other people's rows. **Alternative:** each developer creates their own free Supabase project and runs the same scripts, which removes the collision risk at the cost of nine more setups. Decide before the backend starts writing tests.
