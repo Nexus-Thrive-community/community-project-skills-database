@@ -1,15 +1,18 @@
 # Requirements — Community Project & Skills Database v1.0
 
+> **Current scope (D-22):** Database-only. No backend application, API, Prisma integration, or backend handoff is required. Backend-specific requirements below are retained from the original draft as historical context and are not current acceptance criteria. The Coordinator confirms PostgreSQL 17 script verification on 2026-12-06; intended Supabase RLS verification remains open.
+
 | Item | Value |
 |---|---|
-| Version | 1.0 (implementation baseline; integration verification pending) |
+| Version | 1.0 (database-only implementation baseline) |
 | Date | 2026-11-05 |
+| Last updated | 2026-12-06 |
 | Owner | Database Domain Lead (Database Designer role); decisions are tracked in `decisions.md` |
 | Inputs | Database Backlog v1.0; Backend API PRD v1.0 (3 Nov 2026); decisions made by the Database Domain Lead on 2026-11-05 |
 
 ## 1. Purpose and scope
 
-A learning-focused PostgreSQL database that stores community members, their skills, projects, and project teams. It is also the test database for the Backend domain's API project, so the schema, rules and connection method are documented for the backend team.
+A learning-focused PostgreSQL database that stores community members, their skills, projects, and project teams. The deliverable is the database schema, SQL scripts, checks, and documentation.
 
 **In scope (version 1)**
 

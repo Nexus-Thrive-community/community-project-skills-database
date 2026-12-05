@@ -2,10 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Version | 1.0 (implementation baseline; integration verification pending) |
+| Version | 1.0 (database implementation baseline; Supabase verification pending) |
 | Date | 2026-11-05 |
+| Last updated | 2026-12-06 |
 | Maintained by | Coordinator (per backlog); drafted by the Database Domain Lead |
-| Statuses | **Accepted** = recorded as a team decision. **Proposed** = recommended but not yet accepted. **To verify** = depends on a fact that must be checked on the intended Supabase project or in a Prisma spike. |
+| Statuses | **Accepted** = recorded as a team decision. **Proposed** = recommended but not yet accepted. **To verify** = depends on a fact that must be checked on the intended Supabase project. |
 
 Record every later change to names, constraints, file order or scope here, in the same pull request that changes the schema.
 
@@ -17,14 +18,14 @@ Record every later change to names, constraints, file order or scope here, in th
 ### D-02 No project lead
 **Status:** Accepted. **Decision:** `projects.created_by_member_id` records the creating member only. `project_members.project_role` is free text with default `member`; there is no allowed-role list and no lead concept. **Consequence:** PRD rules about a project owner or lead (FR-11) do not apply in version 1.
 
-### D-03 Four status values; transitions are the backend's job
-**Status:** Accepted. **Decision:** `projects.status` allows `planned`, `active`, `completed`, `paused`, enforced by a `CHECK` constraint on a `TEXT` column (not a PostgreSQL enum). The database does not restrict which value may follow which. **Consequence:** The backend validates changes before writing. A suggested transition table is in the SRS (section 8.7) for the backend and community to approve. In Prisma the column is a plain `String`.
+### D-03 Four status values; transitions are not enforced by the database
+**Status:** Accepted. **Decision:** `projects.status` allows `planned`, `active`, `completed`, `paused`, enforced by a `CHECK` constraint on a `TEXT` column (not a PostgreSQL enum). The database does not restrict which value may follow which; transition rules are outside the database scope.
 
-### D-04 Delete behaviour: RESTRICT in the database, ordered cleanup in the backend
-**Status:** Accepted (wording interpreted; **please confirm**). **Context:** The decision was "keep both features" in answer to: RESTRICT is final, with the backend handling soft delete. **Decision:** Every foreign key is `ON DELETE RESTRICT`. The backend deletes link rows first, in one transaction, then the parent row. Version 1 has no `is_active` or archive column, so there is no true soft delete; a project is "retired" by setting its status to `paused` or `completed`. **Consequence:** Deleting a member who created projects is blocked until those projects are deleted or their creator is changed (an ordinary update of `created_by_member_id`). Adding soft delete later is gap G-01.
+### D-04 Delete behaviour: RESTRICT with explicit dependent-row cleanup
+**Status:** Accepted. **Decision:** Every foreign key is `ON DELETE RESTRICT`. Database clients must remove dependent link rows before deleting a parent, within a transaction when the operation spans multiple statements. Version 1 has no `is_active` or archive column; a project can be marked `paused` or `completed`. **Consequence:** Deleting a member who created projects is blocked until those projects are deleted or their creator is changed.
 
 ### D-05 PostgreSQL 17 on Supabase; SQL written for 15–17
-**Status:** Accepted. **Context:** "Most stable version for our project." **Decision:** Use the PostgreSQL 17 version Supabase provides. The project needs no feature newer than PostgreSQL 15, and the only 15-and-later feature used is `security_invoker` on the view. SQL was run and verified on PostgreSQL 16.15. **Consequence:** If a team member's Supabase project is on 15 or 16, the scripts still work.
+**Status:** Accepted. **Context:** "Most stable version for our project." **Decision:** Use PostgreSQL 17 for the project. The project needs no feature newer than PostgreSQL 15, and the only 15-and-later feature used is `security_invoker` on the view. The Coordinator confirms the scripts were verified on PostgreSQL 17 on 2026-12-06; earlier test records also document PostgreSQL 16.15 and a team-reported clean run on PostgreSQL 18.6. **Consequence:** PostgreSQL 17 is the accepted compatibility target.
 
 ### D-06 Prisma and Supabase are documented as integration artefacts, not as SQL-repository code
 **Status:** Accepted; backlog scope change to be acknowledged by the Coordinator. **Context:** Backlog v1.0 lists ORM and hosting as out of scope and says the SQL repository has no package manager or application runtime. **Decision:** The SQL repository stays SQL and documentation only. The Prisma schema, config and client code appear in the SRS appendices and live in the **backend** repository. Supabase hosting is the shared environment for running the scripts. **Consequence:** Nothing in the SQL repository changes shape. The Coordinator should note this decision at DES-04.
@@ -60,16 +61,19 @@ Record every later change to names, constraints, file order or scope here, in th
 **Status:** Accepted. **Decision:** `project_member_summary` is created `WITH (security_invoker = true)` and counts with `LEFT JOIN`, so projects with no team show 0. `member_count` is cast to `integer` so JavaScript receives a number, not a `BigInt`. **Consequence:** Requires PostgreSQL 15 or newer. Prisma accesses the view with `$queryRaw`.
 
 ### D-17 Enable Row Level Security on Supabase
-**Status:** Accepted; **To verify** on the intended project. **Context:** Supabase exposes tables in the `public` schema through its Data API, which is reachable with the project's public key. **Decision:** `sql/06_supabase_hardening.sql` enables Row Level Security on all five tables with no policies, so `anon` and `authenticated` API roles cannot access rows. The backend connects with a privileged database role. **Consequence:** After running it, check Supabase Security Advisor and verify the backend connection. Kept out of `00_schema.sql` so the core schema stays plain PostgreSQL.
+**Status:** Accepted; **To verify** on the intended project. **Context:** Supabase exposes tables in the `public` schema through its Data API, which is reachable with the project's public key. **Decision:** `sql/06_supabase_hardening.sql` enables Row Level Security on all five tables with no policies, so `anon` and `authenticated` API roles cannot access rows. **Consequence:** After running it, check Supabase Security Advisor. Kept out of `00_schema.sql` so the core schema stays plain PostgreSQL.
 
 ### D-18 One shared Supabase database, connection string shared privately
-**Status:** Accepted (shared database); alternative **Proposed**. **Decision:** The Database Domain Lead creates one Supabase project. The connection string is given to teammates privately (password manager or direct message), never in GitHub, issues or pull requests, and each developer puts it in their own `.env`. **Risk:** Backend testing can change or delete other people's rows. **Alternative:** each developer creates their own free Supabase project and runs the same scripts, which removes the collision risk at the cost of nine more setups. Decide before the backend starts writing tests.
+**Status:** Accepted (shared database); alternative **Proposed**. **Decision:** The Database Domain Lead creates one Supabase project. The connection string is shared privately with authorized database contributors, never in GitHub, issues, or pull requests. **Risk:** Contributors can change or delete each other's test rows. **Alternative:** each contributor creates a separate free Supabase project and runs the same scripts, reducing data collisions at the cost of additional setups.
 
 ### D-19 Use the Supabase Session pooler connection
-**Status:** Accepted. **Decision:** `DATABASE_URL` is the Session pooler string (port 5432). **Reason:** It works over IPv4, which university networks often require, and supports prepared statements and Prisma's migration and introspection commands; Supabase's Prisma guide recommends a single session-pooler URL for server-based deployments. The direct connection needs IPv6 unless a paid add-on is bought; the transaction pooler (port 6543) is for serverless functions. **Consequence:** One variable, one URL.
+**Status:** Accepted. **Decision:** Use the Supabase Session pooler (port 5432) for team database connections. **Reason:** It works over IPv4, which university networks often require. The direct connection needs IPv6 unless a paid add-on is bought; the transaction pooler (port 6543) is intended for serverless functions. **Consequence:** Use one session-pooler connection string, kept private.
 
 ### D-20 Naming conventions
-**Status:** Accepted. **Decision:** Database: `snake_case`, plural tables, constraint prefixes `pk_ fk_ uq_ ck_`, index prefix `ix_`. Prisma: `PascalCase` singular models, `camelCase` fields, explicit `@map` / `@@map` and constraint names matching the database. **Consequence:** Full mapping table in the SRS, section 8.2.
+**Status:** Accepted. **Decision:** Use `snake_case`, plural table names, constraint prefixes `pk_ fk_ uq_ ck_`, and index prefix `ix_`. ORM-specific mapping is out of scope under D-22.
 
 ### D-21 Scripts are not re-runnable and never drop data
 **Status:** Accepted. **Decision:** `00_schema.sql` uses plain `CREATE` statements without `IF NOT EXISTS` and without `DROP`. Running it a second time fails with "already exists" and changes nothing. **Consequence:** A way to reset the shared test database (for example a dev-only reset script kept outside `00_schema.sql`) is still needed and is open item OI-2 in the SRS.
+
+### D-22 Database-only project; backend integration is out of scope
+**Status:** Accepted by the Coordinator on 2026-12-06. **Decision:** The project deliverables are the PostgreSQL schema, SQL scripts, checks, database documentation, and Supabase verification. No API, backend application, Prisma setup, or backend integration/handoff is required. Backend-specific material in the original SRS and requirements is historical reference only and is not part of current acceptance. This supersedes backend integration items in D-06 to D-08, D-10, D-11, and D-20 and closes the backend-related open items OI-1 and OI-5. **Remaining database closeout:** review and merge the D-17 script, then verify it on the intended Supabase project.
